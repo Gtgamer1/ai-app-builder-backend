@@ -1,0 +1,19 @@
+{
+  "name": "ai-app-builder-backend",
+  "version": "1.0.0",
+  "description": "Backend API for AI App Builder - Code generation, GitHub, and Vercel integration",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "axios": "^1.6.0"
+  },
+  "engines": {
+    "node": ">=18.x"
+  }
+}
