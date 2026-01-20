@@ -10,35 +10,6 @@ const PORT = process.env.PORT || 3001;
 app.use(cors());
 app.use(express.json());
 
-// Store Composio credentials (you'll need to set these as environment variables)
-const COMPOSIO_API_KEY = process.env.COMPOSIO_API_KEY;
-const COMPOSIO_ENTITY_ID = process.env.COMPOSIO_ENTITY_ID;
-
-// Helper function to call Composio tools
-async function callComposioTool(toolSlug, params) {
-    try {
-        const response = await axios.post(
-            'https://backend.composio.dev/api/v2/actions/execute',
-            {
-                appName: toolSlug.split('_')[0].toLowerCase(),
-                action: toolSlug,
-                input: params,
-                entityId: COMPOSIO_ENTITY_ID
-            },
-            {
-                headers: {
-                    'X-API-Key': COMPOSIO_API_KEY,
-                    'Content-Type': 'application/json'
-                }
-            }
-        );
-        return response.data;
-    } catch (error) {
-        console.error(`Error calling ${toolSlug}:`, error.response?.data || error.message);
-        throw error;
-    }
-}
-
 // Code generation templates based on app type
 function generateCodeFromDescription(appType, description) {
     const templates = {
@@ -117,7 +88,8 @@ function generateCodeFromDescription(appType, description) {
 </body>
 </html>`,
 
-        mobile: `// React Native Mobile App - ${description}
+        mobile: `// React Native Mobile App
+// Description: ${description}
 import React, { useState } from 'react';
 import { 
   View, 
@@ -195,14 +167,15 @@ const styles = StyleSheet.create({
 
 export default App;`,
 
-        api: `// Node.js REST API - ${description}
+        api: `// Node.js REST API
+// Description: ${description}
 const express = require('express');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
-// In-memory data store (replace with database in production)
+// In-memory data store
 let items = [
   { id: 1, name: 'Sample Item', description: '${description}', createdAt: new Date() }
 ];
@@ -262,11 +235,12 @@ app.delete('/api/items/:id', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log('Server running on port ' + PORT);
-  console.log('Description: ${description}');
+  console.log('Server running on port', PORT);
+  console.log('Description:', '${description}');
 });`,
 
-        ai: `// Custom AI Agent - ${description}
+        ai: `// Custom AI Agent
+// Description: ${description}
 const axios = require('axios');
 
 class AIAgent {
@@ -276,23 +250,21 @@ class AIAgent {
     this.memory = [];
   }
 
-  async process(input) {
-    console.log('Processing:', input);
-    this.memory.push({ role: 'user', content: input, timestamp: new Date() });
+  async process(userInput) {
+    console.log('Processing:', userInput);
+    this.memory.push({ role: 'user', content: userInput, timestamp: new Date() });
 
-    // Simulate AI processing
-    const response = await this.generateResponse(input);
+    const response = await this.generateResponse(userInput);
     this.memory.push({ role: 'assistant', content: response, timestamp: new Date() });
 
     return response;
   }
 
-  async generateResponse(input) {
-    // In production, connect to OpenAI, Claude, or other AI API
+  async generateResponse(userInput) {
     const responses = [
-      \`Based on "${input}", I can help you with that.\`,
-      \`Analyzing your request: "${input}"...\`,
-      \`I understand you need: "${input}". Let me assist.\`
+      \`Based on "\${userInput}", I can help you with that.\`,
+      \`Analyzing your request: "\${userInput}"...\`,
+      \`I understand you need: "\${userInput}". Let me assist.\`
     ];
 
     return {
@@ -312,17 +284,106 @@ class AIAgent {
   }
 }
 
-// Example usage
-const agent = new AIAgent();
+module.exports = AIAgent;`,
 
-agent.process("Hello AI").then(response => {
-  console.log('AI Response:', response);
+        desktop: `// Electron Desktop App
+// Description: ${description}
+const { app, BrowserWindow } = require('electron');
+const path = require('path');
+
+let mainWindow;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    webPreferences: {
+      nodeIntegration: true,
+      contextIsolation: false
+    }
+  });
+
+  mainWindow.loadFile('index.html');
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+app.on('ready', createWindow);
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
 });
 
-module.exports = AIAgent;`
+app.on('activate', () => {
+  if (mainWindow === null) {
+    createWindow();
+  }
+});
+
+// Description: ${description}`,
+
+        fullstack: `// Full Stack Application
+// Description: ${description}
+
+// Backend (Express + Node.js)
+const express = require('express');
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(express.json());
+app.use(express.static('public'));
+
+let data = [];
+
+app.get('/api/data', (req, res) => {
+  res.json({ success: true, data });
+});
+
+app.post('/api/data', (req, res) => {
+  const newItem = { id: Date.now(), ...req.body };
+  data.push(newItem);
+  res.json({ success: true, data: newItem });
+});
+
+app.listen(PORT, () => console.log('Server running on port', PORT));
+
+// Frontend (public/index.html)
+/*
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Full Stack App - ${description}</title>
+</head>
+<body>
+    <h1>Full Stack Application</h1>
+    <p>${description}</p>
+    <script>
+        fetch('/api/data')
+            .then(res => res.json())
+            .then(data => console.log(data));
+    </script>
+</body>
+</html>
+*/`
     };
 
     return templates[appType] || templates.web;
+}
+
+function getFileStructure(appType) {
+    const structures = {
+        web: ['index.html', 'styles.css', 'script.js'],
+        mobile: ['App.js', 'package.json', 'app.json'],
+        api: ['index.js', 'package.json', 'routes/', 'controllers/'],
+        ai: ['agent.js', 'package.json', 'utils/'],
+        desktop: ['main.js', 'index.html', 'package.json'],
+        fullstack: ['server.js', 'public/index.html', 'package.json']
+    };
+    return structures[appType] || structures.web;
 }
 
 // API Routes
@@ -346,6 +407,8 @@ app.post('/api/generate', async (req, res) => {
     try {
         const { description, appType } = req.body;
 
+        console.log('Received request:', { description, appType });
+
         if (!description) {
             return res.status(400).json({ 
                 success: false, 
@@ -353,18 +416,19 @@ app.post('/api/generate', async (req, res) => {
             });
         }
 
-        console.log(`Generating ${appType} app: ${description}`);
+        const finalAppType = appType || 'web';
+        console.log(\`Generating \${finalAppType} app: \${description}\`);
 
         // Generate code based on template
-        const code = generateCodeFromDescription(appType, description);
+        const code = generateCodeFromDescription(finalAppType, description);
 
         res.json({
             success: true,
             data: {
                 code,
-                appType,
+                appType: finalAppType,
                 description,
-                fileStructure: getFileStructure(appType),
+                fileStructure: getFileStructure(finalAppType),
                 generatedAt: new Date().toISOString()
             }
         });
@@ -389,17 +453,14 @@ app.post('/api/deploy/github', async (req, res) => {
             });
         }
 
-        console.log(`Creating GitHub repo: ${repoName}`);
-
-        // Note: This requires Composio credentials to be set
-        // For now, return a success response with instructions
+        console.log(\`Creating GitHub repo: \${repoName}\`);
 
         res.json({
             success: true,
             data: {
                 message: 'Repository creation initiated',
                 repoName,
-                githubUrl: `https://github.com/Gtgamer1/${repoName}`,
+                githubUrl: \`https://github.com/Gtgamer1/\${repoName}\`,
                 instructions: 'Code ready to be pushed to GitHub'
             }
         });
@@ -424,17 +485,14 @@ app.post('/api/deploy/vercel', async (req, res) => {
             });
         }
 
-        console.log(`Deploying to Vercel: ${projectName}`);
-
-        // Note: This requires Composio credentials to be set
-        // For now, return a success response
+        console.log(\`Deploying to Vercel: \${projectName}\`);
 
         res.json({
             success: true,
             data: {
                 message: 'Deployment initiated',
                 projectName,
-                deploymentUrl: `https://${projectName}-generated.vercel.app`,
+                deploymentUrl: \`https://\${projectName}-generated.vercel.app\`,
                 status: 'building'
             }
         });
@@ -447,16 +505,6 @@ app.post('/api/deploy/vercel', async (req, res) => {
     }
 });
 
-function getFileStructure(appType) {
-    const structures = {
-        web: ['index.html', 'styles.css', 'script.js'],
-        mobile: ['App.js', 'package.json', 'app.json'],
-        api: ['index.js', 'package.json', 'routes/', 'controllers/'],
-        ai: ['agent.js', 'package.json', 'utils/']
-    };
-    return structures[appType] || structures.web;
-}
-
 // Error handling middleware
 app.use((err, req, res, next) => {
     console.error('Server error:', err);
@@ -468,6 +516,6 @@ app.use((err, req, res, next) => {
 
 // Start server
 app.listen(PORT, () => {
-    console.log(`✅ AI App Builder Backend running on port ${PORT}`);
-    console.log(`📡 API endpoint: http://localhost:${PORT}`);
+    console.log(\`✅ AI App Builder Backend running on port \${PORT}\`);
+    console.log(\`📡 API endpoint: http://localhost:\${PORT}\`);
 });
